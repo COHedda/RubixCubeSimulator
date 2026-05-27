@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Rubik Login</title>
+
+<style>
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  font-family: sans-serif;
+  background: #0b0b0b;
+  color: #0f0;
+}
+
+/* LEFT */
+.left {
+  width: 40%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 80px;
+  gap: 20px;
+}
+
+.title {
+  font-size: 32px;
+  font-weight: bold;
+  margin-bottom: 40px;
+}
+
+button {
+  width: 220px;
+  padding: 12px;
+  font-size: 16px;
+  background: #111;
+  color: #0f0;
+  border: 1px solid #444;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+button:hover {
+  background: #0f0;
+  color: #000;
+}
+
+/* RIGHT */
+.right {
+  width: 60%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+.box {
+  width: 15vw;     /* 20% av skärmens bredd */
+  height: 70vh;    /* valfritt: 70% av höjden */
+
+  background: rgba(0,0,0,0.9);
+  border: 1px solid #444;
+  border-radius: 10px;
+
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.box h3 {
+  margin: 0 0 10px 0;
+  text-align: center;
+}
+
+/* SCROLL LIST */
+.list {
+  overflow-y: auto;
+  flex: 1;
+  font-family: monospace;
+}
+
+/* RECORD */
+.record {
+  padding: 8px;
+  border-bottom: 1px solid #333;
+}
+
+.line {
+  margin: 2px 0;
+  color: #0f0;
+}
+
+/* POPUP */
+.popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #000;
+  border: 1px solid #444;
+  padding: 20px;
+  border-radius: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+}
+.popup button {
+  width: 100%;
+}
+input {
+  padding: 10px;
+  background: #111;
+  border: 1px solid #333;
+  color: #0f0;
+}
+
+input.error {
+  border: 2px solid red;
+}
+
+.error-text {
+  color: red;
+  font-size: 13px;
+  display: none;
+}
+
+.switch {
+  font-size: 14px;
+  cursor: pointer;
+  color: #0f0;
+  text-align: center;
+}
+
+.input-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.input-wrapper input {
+  width: 100%;
+  padding-right: 40px;
+  box-sizing: border-box;
+}
+
+.eye {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  user-select: none;
+  font-size: 18px;
+  color: #666;
+}
+
+.eye:hover {
+  color: #0f0;
+}
+.close-x {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+
+  font-size: 22px;
+  color: #666;
+  cursor: pointer;
+  user-select: none;
+}
+
+.close-x:hover {
+  color: #0f0;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LEFT -->
+<div class="left">
+  <div class="title">Rubikcube Simulator</div>
+
+  <button onclick="playOffline()">Play Offline</button>
+  <button onclick="openAuth()">Log In / Create Account</button>
+</div>
+
+<!-- RIGHT -->
+<div class="right">
+
+  <!-- TIME BOX -->
+  <div class="box">
+    <h3>Highscore Time</h3>
+    <div id="timeList" class="list"></div>
+  </div>
+
+  <!-- MOVES BOX -->
+  <div class="box">
+    <h3>Highscore Moves</h3>
+    <div id="movesList" class="list"></div>
+  </div>
+
+</div>
+
+<!-- AUTH POPUP -->
+<div class="popup" id="authPopup">
+  <span class="close-x" onclick="closeAuth()">✕</span>
+
+  <h3 id="authTitle">Log In</h3>
+
+  <input id="authUser" placeholder="Username">
+  <div id="userError" class="error-text"></div>
+
+ <div class="input-wrapper">
+  <input id="authPass" type="password" placeholder="Password">
+  <span class="eye" onclick="togglePass()">👁</span>
+</div>
+
+  <button onclick="submitAuth()">Login</button>
+
+  <div class="switch" onclick="toggleMode()" id="switchText">
+    Don't have an account? Create one
+  </div>
+</div>
+
+<script>
+
+/* OFFLINE */
+function playOffline() {
+  localStorage.removeItem("currentUser");
+  window.location.href = "testkub1.html";
+}
+
+/* POPUP */
+function openAuth() {
+  togglePopup("authPopup");
+}
+
+function togglePopup(id) {
+  const popup = document.getElementById(id);
+
+  if (popup.style.display === "flex") {
+    popup.style.display = "none";
+    return;
+  }
+
+  document.querySelectorAll(".popup").forEach(p => p.style.display = "none");
+  popup.style.display = "flex";
+}
+
+/* MODE */
+let isLogin = true;
+
+function closeAuth() {
+  document.getElementById("authPopup").style.display = "none";
+}
+
+function toggleMode() {
+  isLogin = !isLogin;
+
+  document.getElementById("authTitle").innerText =
+    isLogin ? "Log In" : "Create Account";
+
+  document.querySelector("#authPopup button").innerText =
+    isLogin ? "Login" : "Create";
+
+  document.getElementById("switchText").innerText =
+    isLogin
+      ? "Don't have an account? Create one"
+      : "Already have an account? Log in";
+
+  clearErrors();
+}
+
+/* USERS */
+function getUsers() {
+  return JSON.parse(localStorage.getItem("users") || "{}");
+}
+
+function saveUsers(users) {
+  localStorage.setItem("users", JSON.stringify(users));
+}
+function togglePass() {
+  const input = document.getElementById("authPass");
+
+  if (input.type === "password") {
+    input.type = "text";
+  } else {
+    input.type = "password";
+  }
+}
+/* CREATE */
+function createAccount(user, pass) {
+  let users = getUsers();
+  const errorEl = document.getElementById("userError");
+
+  errorEl.style.display = "none";
+
+  if (users[user]) {
+    errorEl.innerText = "Username already exists";
+    errorEl.style.display = "block";
+    return false;
+  }
+
+  users[user] = pass;
+  saveUsers(users);
+
+  alert("Account created!");
+  return true;
+}
+
+/* LOGIN */
+function login(user, pass) {
+  let users = getUsers();
+  const errorEl = document.getElementById("userError");
+
+  errorEl.style.display = "none";
+
+  if (!users[user] || users[user] !== pass) {
+    errorEl.innerText = "Wrong username or password";
+    errorEl.style.display = "block";
+    return false;
+  }
+
+  localStorage.setItem("currentUser", user);
+  return true;
+}
+
+/* SUBMIT */
+
+function submitAuth() {
+  const userEl = document.getElementById("authUser");
+  const passEl = document.getElementById("authPass");
+
+  const user = userEl.value.trim();
+  const pass = passEl.value.trim();
+
+  const errorEl = document.getElementById("userError");
+
+  userEl.classList.remove("error");
+  passEl.classList.remove("error");
+  errorEl.style.display = "none";
+
+  let errors = [];
+  let users = getUsers();
+
+  // 🔴 INPUT CHECK
+  if (!user) {
+    errors.push("Username is required");
+    userEl.classList.add("error");
+  }
+
+  if (!pass) {
+    errors.push("Password is required");
+    passEl.classList.add("error");
+  }
+
+  // 🔴 LOGIN / CREATE CHECK (lägg till ALLT, inte stoppa)
+  if (isLogin) {
+
+    if (user && !users[user]) {
+      errors.push("Username does not exist");
+      userEl.classList.add("error");
+    }
+
+    if (user && pass && users[user] && users[user] !== pass) {
+      errors.push("Wrong password");
+      passEl.classList.add("error");
+    }
+
+  } else {
+
+    if (user && users[user]) {
+      errors.push("Username already exists");
+      userEl.classList.add("error");
+    }
+  }
+
+  // ❌ visa ALLA fel tillsammans
+  if (errors.length > 0) {
+    errorEl.innerText = errors.join(" and ") + "!";
+    errorEl.style.display = "block";
+    return;
+  }
+
+  // ✅ SUCCESS
+  if (isLogin) {
+    localStorage.setItem("currentUser", user);
+    window.location.href = "testkub1.html";
+  } else {
+    users[user] = pass;
+    saveUsers(users);
+    alert("Account created!");
+    toggleMode();
+  }
+}
+/* ERRORS */
+function clearErrors() {
+  document.getElementById("userError").style.display = "none";
+}
+
+document.getElementById("authUser").addEventListener("input", clearErrors);
+document.getElementById("authPass").addEventListener("input", clearErrors);
+
+/* RECORD SYSTEM */
+function saveRecord(time, moves) {
+  const user = localStorage.getItem("currentUser") || "Guest";
+
+  let records = JSON.parse(localStorage.getItem("records") || "[]");
+
+  records.push({ time, moves, user });
+
+  localStorage.setItem("records", JSON.stringify(records));
+
+  renderRecords();
+}
+
+function renderRecords() {
+  const timeList = document.getElementById("timeList");
+  const movesList = document.getElementById("movesList");
+
+  let records = JSON.parse(localStorage.getItem("records") || "[]");
+
+  let byTime = [...records].sort((a,b) => a.time.localeCompare(b.time));
+  let byMoves = [...records].sort((a,b) => a.moves - b.moves);
+
+  timeList.innerHTML = "";
+  movesList.innerHTML = "";
+
+  byTime.forEach(r => {
+    timeList.innerHTML += `
+      <div class="record">
+        <div class="line">Time: ${r.time}</div>
+        <div class="line">Moves: ${r.moves}</div>
+        <div class="line">Name: ${r.user}</div>
+      </div>
+    `;
+  });
+
+  byMoves.forEach(r => {
+    movesList.innerHTML += `
+      <div class="record">
+        <div class="line">Moves: ${r.moves}</div>
+        <div class="line">Time: ${r.time}</div>
+        <div class="line">Name: ${r.user}</div>
+      </div>
+    `;
+  });
+}
+
+renderRecords();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8">
+    <title>Rubikscube simulator</title>
+
+    <style>
+		  body {
+			  margin: 0;
+			  height: 100vh;
+			  display: flex;
+			  justify-content: center;
+			  align-items: center;
+			  background: #111;
+			  perspective: 900px;
+			  font-family: sans-serif;
+			}
+
+			.cube {
+			  position: relative;
+			  width: 220px;
+			  height: 220px;
+			  transform-style: preserve-3d;
+			  transform: rotateX(-25deg) rotateY(45deg);
+			}
+
+			.face {
+			  position: absolute;
+			  width: 220px;
+			  height: 220px;
+			  display: grid;
+			  grid-template-columns: repeat(3, 1fr);
+			  grid-template-rows: repeat(3, 1fr);
+			  border: 2px solid #888;
+			}
+
+			.face div {
+			  display: flex;
+			  justify-content: center;
+			  align-items: center;
+			  border: 1px solid #666;
+			  font-size: 12px;
+			  font-weight: bold;
+			}
+
+			/*Colors*/
+			.front div {
+			  background: red;
+			}
+
+			.back div {
+			  background: orange;
+			}
+
+			.left div {
+			  background: green;
+			}
+
+			.right div {
+			  background: blue;
+			}
+
+			.top div {
+			  background: white;
+			}
+
+			.bottom div {
+			  background: yellow;
+			}
+
+			/* 3D */
+			.front {
+			  transform: translateZ(110px);
+			}
+
+			.back {
+			  transform: rotateY(180deg) translateZ(110px);
+			}
+
+			.right {
+			  transform: rotateY(90deg) translateZ(110px);
+			}
+
+			.left {
+			  transform: rotateY(-90deg) translateZ(110px);
+			}
+
+			.top {
+			  transform: rotateX(90deg) translateZ(110px);
+			}
+
+			.bottom {
+			  transform: rotateX(-90deg) translateZ(110px);
+			}
+
+			#hud {
+			  position: fixed;
+			  top: 10px;
+			  right: 10px;
+			  width: 60px;
+			  height: 600px;
+			  background: rgba(0, 0, 0, 0.8);
+			  color: #0f0;
+			  padding: 8px;
+			  font-size: 9px;
+			  border: 1px solid #444;
+			}
+
+			button {
+			  position: fixed;
+			  z-index: 1000;
+
+			  background: linear-gradient(145deg, #222, #000);
+			  color: #0f0;
+			  border: 1px solid #444;
+			  padding: 10px 14px;
+			  font-size: 20px;
+			  cursor: pointer;
+
+			  border-radius: 6px;
+			  transition: 0.5s;
+			}
+
+			/*Scramble and Reset hover*/
+			button:not(.btn-pause):hover {
+			  background: #0f0;
+			  color: #000;
+			}
+
+			.btn-scramble {
+			  top: 10px;
+			  left: 10px;
+			  width: 150px;
+			}
+
+			.btn-reset {
+			  top: 60px;
+			  left: 10px;
+			  width: 150px;
+			}
+
+			.btn-pause {
+			  position: fixed;
+			  top: 10px;
+			  left: calc(50% + 92px);
+
+			  width: 100px;
+			  height: 52px;
+			  color: #063d1a;
+			  border: 1px solid #1f3f2a;
+
+			  border-radius: 7px;
+			  cursor: not-allowed;
+			  opacity: 0.5;
+
+			  transition: 0.3s;
+			}
+
+			.btn-pause.enabled {
+			  color: #0f0;
+			  border: 1px solid #444;
+			  cursor: pointer;
+			  opacity: 1;
+			}
+
+			.btn-pause:not(.enabled):hover {
+			  background: linear-gradient(145deg, #222, #000);
+			  color: #063d1a;
+			}
+
+			.btn-pause.enabled:hover {
+			  background: #0f0;
+			  color: #000;
+			}
+
+			.btn-pause.paused {
+			  color: #0f0;
+			}
+
+			.hud-title {
+			  font-size: 16px;
+			  font-weight: 900;
+			  letter-spacing: 1px;
+			  color: #0f0;
+			  margin-bottom: 6px;
+			  text-align: center;
+			}
+
+			.hud-line {
+			  height: 1px;
+			  background: #444;
+			  margin: 0 -8px 10px -8px;
+			  width: calc(100% + 16px);
+			}
+
+			#timer {
+			  position: fixed;
+			  top: 10px;
+			  left: 50%;
+			  transform: translateX(-50%);
+
+			  color: #0f0;
+			  font-size: 28px;
+			  font-weight: 700;
+			  font-family: monospace;
+
+			  background: rgba(0, 0, 0, 0.8);
+			  padding: 8px 16px;
+			  border: 1px solid #444;
+			  border-radius: 8px;
+
+			  letter-spacing: 2px;
+			  z-index: 1000;
+			}
+
+			.popup input {
+			  width: 260px;
+			  max-width: 260px;
+			  overflow: hidden;
+			  text-overflow: ellipsis;
+			  white-space: nowrap;
+			}
+
+			#caps-indicator {
+			  position: fixed;
+			  top: 104px;
+			  left: 50%;
+			  transform: translateX(-50%);
+
+			  color: #0f0;
+			  font-size: 20px;
+			  font-family: monospace;
+			}
+
+			.instructions-panel {
+			  position: fixed;
+			  top: 50%;
+			  left: 50%;
+			  transform: translate(-50%, -50%);
+
+			  background: rgba(0, 0, 0, 0.95);
+			  color: #0f0;
+
+			  padding: 20px;
+			  border: 1px solid #444;
+			  border-radius: 10px;
+
+			  display: none;
+			  z-index: 2000;
+
+			  width: 300px;
+			  text-align: left;
+			}
+
+			.instructions-panel h3 {
+			  margin-top: 0;
+			  text-align: center;
+			}
+
+			.instructions-panel ul {
+			  padding-left: 20px;
+			}
+
+			.btn-instructions {
+			  top: 110px;
+			  left: 10px;
+			  width: 150px;
+			}
+
+			.btn-gear {
+			  bottom: 5px;
+			  left: 5px;
+			  width: 50px;
+			  height: 50px;
+
+			  font-size: 22px;
+			  border-radius: 50%;
+			  padding: 0;
+
+			  display: flex;
+			  justify-content: center;
+			  align-items: center;
+			}
+
+			.settings-panel {
+			  position: fixed;
+			  bottom: 24px;
+			  left: 10px;
+
+			  background: rgba(0, 0, 0, 0.95);
+			  color: #0f0;
+
+			  padding: 12px;
+			  border: 1px solid #444;
+			  border-radius: 8px;
+
+			  display: none;
+			  z-index: 2000;
+
+			  font-size: 14px;
+			  min-width: 125px;
+			}
+
+			.menu-group {
+			  margin: 0;
+			  padding: 0 0 8px 0;
+			}
+
+			.menu-item {
+			  color: #0f0;
+			  padding: 4px 6px;
+			  border: none;
+			}
+
+			.menu-sub {
+			  color: #666;
+			  padding: 3px 6px;
+			  border: none;
+			}
+
+			.menu-group .menu-sub:last-of-type {
+			  border-bottom: 1px solid #333;
+			  padding-bottom: 6px;
+			}
+
+			.menu-item:hover {
+			  background: #0f0;
+			  color: #000;
+			  border-radius: 6px;
+			}
+
+			.menu-sub:hover {
+			  background: rgba(0, 255, 0, 0.15);
+			  color: #0f0;
+			  border-radius: 6px;
+			}
+
+			.menu-separator {
+			  display: none;
+			}
+
+			.clickable {
+			  cursor: pointer;
+			}
+
+			.menu-item {
+			  color: #0f0;
+			  padding: 4px 6px;
+			  border: none;
+			}
+
+			.menu-sub {
+			  color: #666;
+			  padding: 3px 6px;
+			  border: none;
+			}
+
+			.menu-group .menu-sub:last-of-type {
+			  border-bottom: 1px solid #333;
+			  padding-bottom: 6px;
+			}
+
+			.menu-item:hover {
+			  background: #0f0;
+			  color: #000;
+			}
+
+			.menu-sub:hover {
+			  background: rgba(0, 255, 0, 0.15);
+			  color: #0f0;
+			}
+
+			.menu-item:hover,
+			.menu-sub:hover {
+			  border-radius: 6px;
+			}
+
+			.menu-separator {
+			  display: none;
+			}
+
+			.clickable {
+			  cursor: pointer;
+			}
+
+			#myMoves51 {
+			  color: #0f0;
+			  font-weight: bold;
+			  top: 50px;
+			}
+
+			#counter {
+			  position: fixed;
+			  top: 65px; 
+			  left: 50%;
+			  transform: translateX(-50%);
+
+			  font-size: 20px;
+			  font-family: monospace;
+
+			  color: #063d1a;
+			  background: rgba(0, 0, 0, 0.8);
+			  padding: 6px 12px;
+
+			  border: 1px solid #1f3f2a;
+			  border-radius: 8px;
+
+			  z-index: 1000;
+			  transition: 0.3s;
+			}
+
+			#counter.active {
+			  color: #0f0;
+			  border: 1px solid #444;
+			}
+
+			#viewControl {
+			  position: fixed;
+			  bottom: 10px;
+			  right: 100px;
+
+			  width: 120px;
+			  height: 120px;
+
+			  display: grid;
+			  grid-template-columns: repeat(3, 1fr);
+			  grid-template-rows: repeat(3, 1fr);
+
+			  background: rgba(0, 0, 0, 0.6);
+			  border: 1px solid #444;
+			  z-index: 2000;
+			}
+
+			.zone {
+			  border: 1px solid #222;
+			  cursor: pointer;
+			}
+
+			.zone:hover {
+			  background: rgba(0, 255, 0, 0.25);
+			}
+
+			#viewControl.disabled {
+			  pointer-events: none;
+			  opacity: 0.3;
+			}
+
+			.zone.active {
+			  background: rgba(0, 255, 0, 0.45);
+			  border: 1px solid #0f0;
+			}
+
+			.popup {
+			  position: fixed;
+			  top: 50%;
+			  left: 53%;
+			  transform: translate(-50%, -50%);
+			  width: 300px;
+			  display: none;
+			  flex-direction: column;
+			  gap: 12px;
+
+			  background: rgba(0, 0, 0, 0.95);
+			  color: #0f0;
+			  padding: 20px;
+			  border: 1px solid #444;
+			  border-radius: 10px;
+
+			  z-index: 9999;
+			}
+
+			.popup input,
+			.popup button,
+			.popup .switch {
+			  width: 260px;
+			  box-sizing: border-box;
+			}
+
+			.popup button {
+			  position: static;
+			}
+
+			input.error {
+			  border: 2px solid red;
+			}
+
+			.error-text {
+			  color: red;
+			  font-size: 13px;
+			  display: none;
+			}
+
+			#showUser {
+			  color: #666;
+			}
+
+			#showPass {
+			  color: #0f0;
+			  letter-spacing: 2px;
+			  color: #666; 
+			  letter-spacing: 3px;
+			}
+
+			.popup h3 {
+			  margin: 0 0 8px 0;
+			}
+
+			.input-wrapper {
+			  position: relative;
+			  width: 260px;
+			}
+
+			.input-wrapper input {
+			  width: 100%;
+			  padding-right: 40px;
+			  box-sizing: border-box;
+			}
+
+			.eye {
+			  position: absolute;
+			  right: 10px;
+			  top: 50%;
+			  transform: translateY(-50%);
+			  cursor: pointer;
+			  user-select: none;
+			  font-size: 18px;
+			  color: #666;
+			}
+
+			.eye:hover {
+			  color: #0f0;
+			}
+
+			#showUser,
+			#showPass {
+			  display: inline-block;
+			  max-width: 160px;
+			  overflow: hidden;
+			  text-overflow: ellipsis;
+			  white-space: nowrap;
+			  vertical-align: bottom;
+			}
+
+			.close-x {
+			  position: absolute;
+			  top: 8px;
+			  right: 10px;
+			  font-size: 22px;
+			  color: #666;
+			  cursor: pointer;
+			  user-select: none;
+			}
+
+			.close-x:hover {
+			  color: #0f0;
+			}
+	</style>
+</head>
+	<body>
+		<div id="instructionsPanel" class="instructions-panel">
+		  <h3>Controls</h3>
+		  <ul>
+			<li>← → ↑ ↓ : Rotate cube</li>
+			<li>Q W E : Rotate layer down</li>
+			<li>A S D : Rotate layer side</li>
+			<li>Z X C : Rotate layer up side</li>
+			<li>CapsLock : Reverse movments</li>
+			<li>Space : Pausa / Resume</li>
+		  </ul>
+		</div>
+
+		<div class="cube">
+
+		  <div class="face front">
+			<div id="F1">F1</div>
+			<div id="F2">F2</div>
+			<div id="F3">F3</div>
+			<div id="F4">F4</div>
+			<div id="F5">F5</div>
+			<div id="F6">F6</div>
+			<div id="F7">F7</div>
+			<div id="F8">F8</div>
+			<div id="F9">F9</div>
+		  </div>
+
+		  <div class="face back">
+			<div id="B1">B1</div>
+			<div id="B2">B2</div>
+			<div id="B3">B3</div>
+			<div id="B4">B4</div>
+			<div id="B5">B5</div>
+			<div id="B6">B6</div>
+			<div id="B7">B7</div>
+			<div id="B8">B8</div>
+			<div id="B9">B9</div>
+		  </div>
+
+		  <div class="face left">
+			<div id="L1">L1</div>
+			<div id="L2">L2</div>
+			<div id="L3">L3</div>
+			<div id="L4">L4</div>
+			<div id="L5">L5</div>
+			<div id="L6">L6</div>
+			<div id="L7">L7</div>
+			<div id="L8">L8</div>
+			<div id="L9">L9</div>
+		  </div>
+
+		  <div class="face right">
+			<div id="R1">R1</div>
+			<div id="R2">R2</div>
+			<div id="R3">R3</div>
+			<div id="R4">R4</div>
+			<div id="R5">R5</div>
+			<div id="R6">R6</div>
+			<div id="R7">R7</div>
+			<div id="R8">R8</div>
+			<div id="R9">R9</div>
+		  </div>
+
+		  <div class="face top">
+			<div id="T1">T1</div>
+			<div id="T2">T2</div>
+			<div id="T3">T3</div>
+			<div id="T4">T4</div>
+			<div id="T5">T5</div>
+			<div id="T6">T6</div>
+			<div id="T7">T7</div>
+			<div id="T8">T8</div>
+			<div id="T9">T9</div>
+		  </div>
+
+		  <div class="face bottom">
+			<div id="BO1">BO1</div>
+			<div id="BO2">BO2</div>
+			<div id="BO3">BO3</div>
+			<div id="BO4">BO4</div>
+			<div id="BO5">BO5</div>
+			<div id="BO6">BO6</div>
+			<div id="BO7">BO7</div>
+			<div id="BO8">BO8</div>
+			<div id="BO9">BO9</div>
+		  </div>
+
+		</div>
+
+		<div id="hud">HUD</div>
+
+		<button class="btn-scramble" onclick="scramble()">
+		  Scramble
+		</button>
+
+		<button class="btn-reset" onclick="startOver()">
+		  Start over
+		</button>
+
+		<button class="btn-instructions" onclick="toggleInstructions()">
+		  Instructions
+		</button>
+
+		<div id="timer">00:00:00</div>
+
+		<button
+		  id="pauseBtn"
+		  class="btn-pause"
+		  onclick="togglePause()"
+		  disabled
+		>
+		  Pause
+		</button>
+
+		<div id="caps-indicator"></div>
+
+		<button
+		  id="settingsBtn"
+		  class="btn-gear"
+		  onclick="toggleSettings()"
+		>
+		  ⚙
+		</button>
+
+		<div id="settingsPanel" class="settings-panel">
+
+		  <div class="menu-group">
+			<div class="menu-item">My record time</div>
+			<div class="menu-sub">
+			  Time: <span id="myRecordTime">--:--:--</span>
+			</div>
+			<div class="menu-sub">
+			  Moves: <span id="myRecordMoves1">0</span>
+			</div>
+		  </div>
+
+		  <div class="menu-separator"></div>
+
+		  <div class="menu-group">
+			<div class="menu-item">My record moves</div>
+			<div class="menu-sub">
+			  Moves: <span id="myRecordMoves2">0</span>
+			</div>
+			<div class="menu-sub">
+			  Time: <span id="myRecordTime2">--:--:--</span>
+			</div>
+		  </div>
+
+		  <div class="menu-separator"></div>
+
+		  <div class="menu-group">
+			<div class="menu-item">Highscore time</div>
+			<div class="menu-sub">
+			  Time: <span id="bestRecordTime">--:--:--</span>
+			</div>
+			<div class="menu-sub">
+			  Moves: <span id="bestRecordMoves1">0</span>
+			</div>
+			<div class="menu-sub">
+			  Name: <span id="bestRecordName1">---</span>
+			</div>
+		  </div>
+
+		  <div class="menu-separator"></div>
+
+		  <div class="menu-group">
+			<div class="menu-item">Highscore moves</div>
+			<div class="menu-sub">
+			  Moves: <span id="bestRecordMoves2">0</span>
+			</div>
+			<div class="menu-sub">
+			  Time: <span id="bestRecordTime2">--:--:--</span>
+			</div>
+			<div class="menu-sub">
+			  Name: <span id="bestRecordName2">---</span>
+			</div>
+		  </div>
+
+		  <div class="menu-separator"></div>
+
+		  <div
+			class="menu-item clickable"
+			onclick="openProfile()"
+		  >
+			Profile
+		  </div>
+
+		</div>
+
+		<div id="viewControl">
+
+		  <div class="zone" data-view="top-left"></div>
+		  <div class="zone" data-view="top"></div>
+		  <div class="zone" data-view="top-right"></div>
+
+		  <div class="zone" data-view="left"></div>
+		  <div class="zone" data-view="center"></div>
+		  <div class="zone" data-view="right"></div>
+
+		  <div class="zone" data-view="bottom-left"></div>
+		  <div class="zone" data-view="bottom"></div>
+		  <div class="zone" data-view="bottom-right"></div>
+
+		</div>
+
+		<div class="popup" id="authPopup">
+
+		  <span class="close-x" onclick="closeAuth()">✕</span>
+
+		  <h3 id="authTitle">Log In</h3>
+
+		  <div id="profileDisplay" style="display:none;">
+			<div>
+			  Username:
+			  <span id="showUser"></span>
+			</div>
+
+			<div>
+			  Password:
+			  <span id="showPass"></span>
+			</div>
+
+			<br>
+		  </div>
+
+		  <input id="authUser" placeholder="Username">
+
+		  <div id="userError" class="error-text"></div>
+
+		  <div class="input-wrapper">
+			<input
+			  id="authPass"
+			  type="password"
+			  placeholder="Password"
+			>
+
+			<span class="eye" onclick="togglePass()">👁</span>
+		  </div>
+
+		  <button onclick="submitAuth()" id="authBtn">
+			Login
+		  </button>
+
+		  <button
+			id="logoutBtn"
+			onclick="logout()"
+			style="display:none;"
+		  >
+			Log out
+		  </button>
+
+		  <button
+			id="deleteBtn"
+			onclick="deleteAccount()"
+			style="display:none;"
+		  >
+			Delete account
+		  </button>
+
+		  <div
+			class="switch"
+			onclick="toggleMode()"
+			id="switchText"
+		  >
+			Don't have an account? Create one
+		  </div>
+
+		</div>
+
+		<div id="counter">Moves: 0</div>
+		
+		<script>
+			let timerInterval = null;
+			let startTime = null;
+			let cubeState = {};
+			let isPaused = false;
+			let isScrambled = false;
+			let pausedTime = 0;
+			let pauseStart = null;
+			let moveCount = 0;
+			let movesStarted = false;
+			let isSolvedLock = false;
+			let isLogin = true;
+			let isProfileMode = false;
+
+			const zones = document.querySelectorAll(".zone");
+
+			const reverseMoves = {
+			  moveCubeLeft: moveCubeRight,
+			  moveCubeRight: moveCubeLeft,
+			  moveCubeUp: moveCubeDown,
+			  moveCubeDown: moveCubeUp,
+
+			  moveQ: () => {
+				moveQ();
+				moveQ();
+				moveQ();
+			  },
+
+			  moveW: () => {
+				moveW();
+				moveW();
+				moveW();
+			  },
+
+			  moveE: () => {
+				moveE();
+				moveE();
+				moveE();
+			  },
+
+			  moveA: () => {
+				moveA();
+				moveA();
+				moveA();
+			  },
+
+			  moveS: () => {
+				moveS();
+				moveS();
+				moveS();
+			  },
+
+			  moveD: () => {
+				moveD();
+				moveD();
+				moveD();
+			  },
+
+			  moveZ: () => {
+				moveZ();
+				moveZ();
+				moveZ();
+			  },
+
+			  moveX: () => {
+				moveX();
+				moveX();
+				moveX();
+			  },
+
+			  moveC: () => {
+				moveC();
+				moveC();
+				moveC();
+			  }
+			};
+
+			const allIds = [
+			  "F1","F2","F3","F4","F5","F6","F7","F8","F9",
+			  "B1","B2","B3","B4","B5","B6","B7","B8","B9",
+			  "L1","L2","L3","L4","L5","L6","L7","L8","L9",
+			  "R1","R2","R3","R4","R5","R6","R7","R8","R9",
+			  "T1","T2","T3","T4","T5","T6","T7","T8","T9",
+			  "BO1","BO2","BO3","BO4","BO5","BO6","BO7","BO8","BO9"
+			];
+
+			const cubeEl = document.querySelector(".cube");
+
+			function closeAuth() {
+			  document.getElementById("authPopup").style.display = "none";
+			}
+
+			function setView(view) {
+
+			  if (isPaused) return;
+
+			  switch (view) {
+
+				case "top-left":
+				  cubeEl.style.transform = "rotateX(-25deg) rotateY(45deg)";
+				  break;
+
+				case "top-right":
+				  cubeEl.style.transform = "rotateX(-25deg) rotateY(-45deg)";
+				  break;
+
+				case "bottom-left":
+				  cubeEl.style.transform = "rotateX(25deg) rotateY(45deg)";
+				  break;
+
+				case "bottom-right":
+				  cubeEl.style.transform = "rotateX(25deg) rotateY(-45deg)";
+				  break;
+
+				case "top":
+				  cubeEl.style.transform = "rotateX(-50deg) rotateY(0deg)";
+				  break;
+
+				case "bottom":
+				  cubeEl.style.transform = "rotateX(50deg) rotateY(0deg)";
+				  break;
+
+				case "left":
+				  cubeEl.style.transform = "rotateX(0deg) rotateY(60deg)";
+				  break;
+
+				case "right":
+				  cubeEl.style.transform = "rotateX(0deg) rotateY(-60deg)";
+				  break;
+
+				case "center":
+				  cubeEl.style.transform = "rotateX(0deg) rotateY(0deg)";
+				  break;
+			  }
+
+			  setActiveZone(view); // 👈 NY RAD
+			}
+
+			
+			document.querySelectorAll(".zone").forEach(el => {
+
+			  el.addEventListener("click", () => {
+				const view = el.dataset.view;
+				setView(view);
+			  });
+
+			});
+
+			function init() {
+
+			  cubeState = {};
+
+			  document.querySelectorAll(".face div").forEach(el => {
+
+				if (el.id.startsWith("F")) cubeState[el.id] = "red";
+				if (el.id.startsWith("B")) cubeState[el.id] = "orange";
+				if (el.id.startsWith("L")) cubeState[el.id] = "green";
+				if (el.id.startsWith("R")) cubeState[el.id] = "blue";
+				if (el.id.startsWith("T")) cubeState[el.id] = "white";
+				if (el.id.startsWith("BO")) cubeState[el.id] = "yellow";
+
+			  });
+
+			  render();
+			}
+
+			function startOver() {
+
+			  init();
+
+			  clearInterval(timerInterval);
+			  timerInterval = null;
+			  startTime = null;
+			  pausedTime = 0;
+			  pauseStart = null;
+
+			  isScrambled = false;
+			  isPaused = false;
+
+			  moveCount = 0;
+			  movesStarted = false;
+
+			  const counter = document.getElementById("counter");
+
+			  counter.innerText = "Moves: 0";
+			  counter.classList.remove("active");
+
+			  const btn = document.getElementById("pauseBtn");
+
+			  btn.disabled = true;
+			  btn.classList.remove("enabled");
+			  btn.classList.remove("paused");
+			  btn.innerText = "Pause";
+
+			  document.getElementById("timer").innerText = "00:00:00";
+			}
+
+			function togglePass() {
+
+			  const input = document.getElementById("authPass");
+			  const showPass = document.getElementById("showPass");
+
+			  const users = getUsers();
+			  const currentUser = localStorage.getItem("currentUser");
+			  const realPass = users[currentUser] || "";
+
+			  if (input.type === "password") {
+
+				input.type = "text";
+
+				
+				if (showPass) {
+				  showPass.innerText = realPass;
+				}
+
+			  } else {
+
+				input.type = "password";
+
+			
+				if (showPass) {
+				  showPass.innerText = "*".repeat(realPass.length);
+				}
+			  }
+			}
+
+			function resetMoves() {
+
+			  moveCount = 0;
+			  document.getElementById("counter").innerText = "Moves: 0";
+			}
+
+			function render() {
+
+			  updateDOM();
+			  renderHUD();
+			}
+
+			function updateDOM() {
+
+			  for (let id in cubeState) {
+
+				const el = document.getElementById(id);
+
+				if (el) {
+				  el.style.background = cubeState[id];
+				}
+			  }
+			}
+
+			function logout() {
+
+			  const ok = confirm("Do you want to log out?");
+			  if (!ok) return;
+
+			  localStorage.removeItem("currentUser");
+
+			  document.getElementById("authPopup").style.display = "none";
+
+			  isProfileMode = false;
+			  isLogin = true;
+
+			  document.getElementById("authUser").value = "";
+			  document.getElementById("authPass").value = "";
+
+			  document.getElementById("profileDisplay").style.display = "none";
+
+			  document.getElementById("authTitle").innerText = "Log In";
+			  document.getElementById("authBtn").innerText = "Login";
+
+			  document.getElementById("switchText").style.display = "block";
+
+			  document.getElementById("switchText").innerText =
+				"Don't have an account? Create one";
+
+			  document.getElementById("logoutBtn").style.display = "none";
+			  document.getElementById("deleteBtn").style.display = "none";
+			}
+
+			function renderHUD() {
+
+			  let out = `
+				<div class="hud-title">3X3 Cube</div>
+				<div class="hud-line"></div>
+			  `;
+
+			  allIds.forEach(id => {
+
+				const color = cubeState[id];
+
+				out += `
+				  <div>
+					${id}: <span style="color:${color}; font-weight:bold">
+					  ${color}
+					</span>
+				  </div>
+				`;
+			  });
+
+			  document.getElementById("hud").innerHTML = out;
+			}
+
+			function cycle(ids) {
+
+			  const temp = cubeState[ids[0]];
+
+			  for (let i = 0; i < ids.length - 1; i++) {
+				cubeState[ids[i]] = cubeState[ids[i + 1]];
+			  }
+
+			  cubeState[ids[ids.length - 1]] = temp;
+			}
+
+			function toggleInstructions() {
+
+			  const panel = document.getElementById("instructionsPanel");
+
+			  if (panel.style.display === "block") {
+				panel.style.display = "none";
+			  } else {
+				panel.style.display = "block";
+			  }
+			}
+
+			function toggleSettings() {
+
+			  const panel = document.getElementById("settingsPanel");
+			  const isOpen = panel.style.display === "block";
+
+			  document.getElementById("authPopup").style.display = "none";
+			  document.getElementById("instructionsPanel").style.display = "none";
+
+			  panel.style.display = isOpen ? "none" : "block";
+			}
+
+			function openProfile() {
+
+			  const popup = document.getElementById("authPopup");
+			  const user = localStorage.getItem("currentUser");
+
+			  if (popup.style.display === "flex") {
+				popup.style.display = "none";
+				return;
+			  }
+
+			  popup.style.display = "flex";
+
+			  document.getElementById("userError").style.display = "none";
+
+			  if (user) {
+
+				isProfileMode = true;
+
+				document.getElementById("authTitle").innerText = "Profile";
+
+				const userEl = document.getElementById("authUser");
+				const passEl = document.getElementById("authPass");
+
+				document.getElementById("profileDisplay").style.display = "block";
+				document.getElementById("showUser").innerText = user;
+
+				const users = getUsers();
+				const currentUser = localStorage.getItem("currentUser");
+
+				const realPass = users[currentUser] || "";
+
+				document.getElementById("showPass").innerText =
+				  "*".repeat(realPass.length);
+
+				userEl.value = "";
+				passEl.value = "";
+
+				userEl.placeholder = "Change username";
+				passEl.placeholder = "Change password";
+
+				document.getElementById("authBtn").innerText = "Save";
+
+				document.getElementById("logoutBtn").style.display = "block";
+				document.getElementById("deleteBtn").style.display = "block";
+
+				document.getElementById("switchText").style.display = "none";
+
+			  } else {
+
+				isProfileMode = false;
+
+				document.getElementById("authTitle").innerText = "Log In";
+
+				document.getElementById("profileDisplay").style.display = "none";
+
+				document.getElementById("authBtn").innerText = "Login";
+
+				document.getElementById("logoutBtn").style.display = "none";
+
+				document.getElementById("switchText").style.display = "block";
+
+				document.getElementById("switchText").innerText =
+				  "Don't have an account? Create one";
+			  }
+			}
+
+			function submitAuth() {
+
+			  const userEl = document.getElementById("authUser");
+			  const passEl = document.getElementById("authPass");
+
+			  const user = userEl.value.trim();
+			  const pass = passEl.value.trim();
+
+			  const errorEl = document.getElementById("userError");
+
+			  // reset UI
+			  userEl.classList.remove("error");
+			  passEl.classList.remove("error");
+			  errorEl.style.display = "none";
+
+			  let users = getUsers();
+			  let errors = [];
+
+			  // =========================
+			  // 👤 PROFILE MODE
+			  // =========================
+
+			  if (isProfileMode) {
+
+				const currentUser = localStorage.getItem("currentUser");
+				const users = getUsers();
+
+				// 1. HÄR skapar du newPass först
+				let newPass = pass.trim();
+
+				// 2. om inget nytt lösenord → behåll gammalt
+				if (!newPass || newPass === "******") {
+				  newPass = users[currentUser];
+				}
+
+				// 3. nu kan du använda newPass
+				document.getElementById("showPass").innerText =
+				  "*".repeat(newPass.length);
+
+				// username
+				let newUser = user.trim();
+
+				if (!newUser) {
+				  newUser = currentUser;
+				}
+
+				// spara
+				delete users[currentUser];
+				users[newUser] = newPass;
+
+				saveUsers(users);
+				localStorage.setItem("currentUser", newUser);
+
+				// UI update
+				document.getElementById("showUser").innerText = newUser;
+
+				return;
+			  }
+
+			  // =========================
+			  // 🔴 INPUT CHECK
+			  // =========================
+
+			  if (!user) {
+				errors.push("Username is required");
+				userEl.classList.add("error");
+			  }
+
+			  if (!pass) {
+				errors.push("Password is required");
+				passEl.classList.add("error");
+			  }
+
+			  // =========================
+			  // 🔐 LOGIN
+			  // =========================
+
+			  if (isLogin) {
+
+				if (user && !users[user]) {
+				  errors.push("Username does not exist");
+				  userEl.classList.add("error");
+				}
+
+				if (user && pass && users[user] !== pass) {
+				  errors.push("Wrong password");
+				  passEl.classList.add("error");
+				}
+
+			  } else {
+
+				// =========================
+				// 🆕 CREATE ACCOUNT
+				// =========================
+
+				if (user && users[user]) {
+				  errors.push("Username already exists");
+				  userEl.classList.add("error");
+				}
+			  }
+
+			  // =========================
+			  // ❌ SHOW ERRORS
+			  // =========================
+
+			  if (errors.length > 0) {
+
+				errorEl.innerText = errors.join(" and ") + "!";
+				errorEl.style.display = "block";
+
+				return;
+			  }
+
+			  // =========================
+			  // ✅ SUCCESS
+			  // =========================
+
+			  if (isLogin) {
+
+				document.getElementById("logoutBtn").style.display = "block";
+				document.getElementById("deleteBtn").style.display = "block";
+
+				localStorage.setItem("currentUser", user);
+
+				// 🔥 växla till profile mode direkt i samma popup
+				isProfileMode = true;
+
+				const popup = document.getElementById("authPopup");
+
+				popup.style.display = "flex";
+
+				// titel
+				document.getElementById("authTitle").innerText = "Profile";
+
+				// visa profile block
+				document.getElementById("profileDisplay").style.display = "block";
+
+				document.getElementById("showUser").innerText = user;
+
+				const users = getUsers();
+				const realPass = users[user] || "";
+
+				document.getElementById("showPass").innerText =
+				  "*".repeat(realPass.length);
+
+				// inputs ska vara TOMMA
+				userEl.value = "";
+				passEl.value = "";
+
+				// placeholders ska vara "change"
+				userEl.placeholder = "Change username";
+				passEl.placeholder = "Change password";
+
+				// knapptext
+				document.getElementById("authBtn").innerText = "Save";
+
+				// switch göms
+				document.getElementById("switchText").style.display = "none";
+
+				return;
+
+			  } else {
+
+				users[user] = pass;
+				saveUsers(users);
+
+				alert("Account created!");
+
+				toggleMode();
+			  }
+			}
+
+			function getUsers() {
+			  return JSON.parse(localStorage.getItem("users") || "{}");
+			}
+
+			function saveUsers(users) {
+			  localStorage.setItem("users", JSON.stringify(users));
+			}
+
+			function clearErrors() {
+			  document.getElementById("userError").style.display = "none";
+			}
+
+			function deleteAccount() {
+
+			  const currentUser = localStorage.getItem("currentUser");
+
+			  if (!currentUser) return;
+
+			  const ok = confirm("Are you sure you want to delete your account?");
+
+			  if (!ok) return;
+
+			  let users = getUsers();
+
+			  delete users[currentUser];
+
+			  saveUsers(users);
+
+			  localStorage.removeItem("currentUser");
+
+			  document.getElementById("authPopup").style.display = "none";
+			  document.getElementById("logoutBtn").style.display = "none";
+			  document.getElementById("deleteBtn").style.display = "none";
+
+			  isProfileMode = false;
+			  isLogin = true;
+			}
+
+			function toggleMode() {
+
+			  isLogin = !isLogin;
+
+			  document.getElementById("authTitle").innerText =
+				isLogin ? "Log In" : "Create Account";
+
+			  document.getElementById("authBtn").innerText =
+				isLogin ? "Login" : "Create";
+
+			  document.getElementById("switchText").innerText =
+				isLogin
+				  ? "Don't have an account? Create one"
+				  : "Already have an account? Log in";
+
+			  clearErrors();
+			}
+
+			/*Rotate Cube */
+
+			function moveCubeLeft() {
+
+			  /*Body rotaton*/
+			  cycle(["L1", "F1", "R1", "B1"]);
+			  cycle(["L2", "F2", "R2", "B2"]);
+			  cycle(["L3", "F3", "R3", "B3"]);
+			  cycle(["L4", "F4", "R4", "B4"]);
+			  cycle(["L5", "F5", "R5", "B5"]);
+			  cycle(["L6", "F6", "R6", "B6"]);
+			  cycle(["L7", "F7", "R7", "B7"]);
+			  cycle(["L8", "F8", "R8", "B8"]);
+			  cycle(["L9", "F9", "R9", "B9"]);
+
+			  /*Axis rotation*/
+			  cycle(["T1", "T7", "T9", "T3"]);
+			  cycle(["T2", "T4", "T8", "T6"]);
+
+			  cycle(["BO1", "BO3", "BO9", "BO7"]);
+			  cycle(["BO2", "BO6", "BO8", "BO4"]);
+
+			  render();
+			}
+
+			function moveCubeRight() {
+
+			  /*Body rotation*/
+			  cycle(["L1", "B1", "R1", "F1"]);
+			  cycle(["L2", "B2", "R2", "F2"]);
+			  cycle(["L3", "B3", "R3", "F3"]);
+			  cycle(["L4", "B4", "R4", "F4"]);
+			  cycle(["L5", "B5", "R5", "F5"]);
+			  cycle(["L6", "B6", "R6", "F6"]);
+			  cycle(["L7", "B7", "R7", "F7"]);
+			  cycle(["L8", "B8", "R8", "F8"]);
+			  cycle(["L9", "B9", "R9", "F9"]);
+
+			  /*Axis rotation*/
+			  cycle(["T1", "T3", "T9", "T7"]);
+			  cycle(["T2", "T6", "T8", "T4"]);
+
+			  cycle(["BO1", "BO7", "BO9", "BO3"]);
+			  cycle(["BO2", "BO4", "BO8", "BO6"]);
+
+			  render();
+			}
+
+			function moveCubeDown() {
+
+			  /*Body rotation*/
+			  cycle(["F1", "T1", "B9", "BO1"]);
+			  cycle(["F2", "T2", "B8", "BO2"]);
+			  cycle(["F3", "T3", "B7", "BO3"]);
+
+			  cycle(["F4", "T4", "B6", "BO4"]);
+			  cycle(["F5", "T5", "B5", "BO5"]);
+			  cycle(["F6", "T6", "B4", "BO6"]);
+
+			  cycle(["F7", "T7", "B3", "BO7"]);
+			  cycle(["F8", "T8", "B2", "BO8"]);
+			  cycle(["F9", "T9", "B1", "BO9"]);
+
+			  /*Axis rotation*/
+			  cycle(["L1", "L7", "L9", "L3"]);
+			  cycle(["L2", "L4", "L8", "L6"]);
+
+			  cycle(["R1", "R3", "R9", "R7"]);
+			  cycle(["R2", "R6", "R8", "R4"]);
+
+			  render();
+			}
+					  
+			function moveCubeUp() {
+
+			  /*Body rotation*/
+			  cycle(["F1", "BO1", "B9", "T1"]);
+			  cycle(["F2", "BO2", "B8", "T2"]);
+			  cycle(["F3", "BO3", "B7", "T3"]);
+
+			  cycle(["F4", "BO4", "B6", "T4"]);
+			  cycle(["F5", "BO5", "B5", "T5"]);
+			  cycle(["F6", "BO6", "B4", "T6"]);
+
+			  cycle(["F7", "BO7", "B3", "T7"]);
+			  cycle(["F8", "BO8", "B2", "T8"]);
+			  cycle(["F9", "BO9", "B1", "T9"]);
+
+			  /*Axis rotation*/
+			  cycle(["L1", "L3", "L9", "L7"]);
+			  cycle(["L2", "L6", "L8", "L4"]);
+
+			  cycle(["R1", "R7", "R9", "R3"]);
+			  cycle(["R2", "R4", "R8", "R6"]);
+
+			  render();
+			}
+
+			function addMove() {
+			  if (!isScrambled || isPaused || isSolvedLock) return;
+
+			  moveCount++;
+
+			  const el = document.getElementById("counter");
+
+			  if (el) el.innerText = "Moves: " + moveCount;
+			}
+
+			/*Cube movementsY*/
+			function moveQ() {
+
+			  cycle(["T1", "F1", "BO1", "B9"]);
+			  cycle(["T4", "F4", "BO4", "B6"]);
+			  cycle(["T7", "F7", "BO7", "B3"]);
+
+			  cycle(["L1", "L3", "L9", "L7"]);
+			  cycle(["L2", "L6", "L8", "L4"]);
+
+			  render();
+			}
+
+			function moveW() {
+
+			  cycle(["T2", "F2", "BO2", "B8"]);
+			  cycle(["T5", "F5", "BO5", "B5"]);
+			  cycle(["T8", "F8", "BO8", "B2"]);
+
+			  render();
+			}
+
+			function moveE() {
+
+			  cycle(["F3", "BO3", "B7", "T3"]);
+			  cycle(["F6", "BO6", "B4", "T6"]);
+			  cycle(["F9", "BO9", "B1", "T9"]);
+
+			  cycle(["R1", "R7", "R9", "R3"]);
+			  cycle(["R2", "R4", "R8", "R6"]);
+
+			  render();
+			}
+
+			/*Cube movementsX*/
+			function moveA() {
+
+			  cycle(["F1", "R1", "B1", "L1"]);
+			  cycle(["F2", "R2", "B2", "L2"]);
+			  cycle(["F3", "R3", "B3", "L3"]);
+
+			  cycle(["T1", "T7", "T9", "T3"]);
+			  cycle(["T2", "T4", "T8", "T6"]);
+
+			  render();
+			}
+
+			function moveS() {
+
+			  cycle(["F4", "R4", "B4", "L4"]);
+			  cycle(["F5", "R5", "B5", "L5"]);
+			  cycle(["F6", "R6", "B6", "L6"]);
+
+			  render();
+			}
+
+			function moveD() {
+
+			  cycle(["F7", "L7", "B7", "R7"]);
+			  cycle(["F8", "L8", "B8", "R8"]);
+			  cycle(["F9", "L9", "B9", "R9"]);
+
+			  cycle(["BO1", "BO7", "BO9", "BO3"]);
+			  cycle(["BO2", "BO4", "BO8", "BO6"]);
+
+			  render();
+			}
+
+			/*Cube movementsZ*/
+			function moveZ() {
+
+			  cycle(["L3", "BO1", "R7", "T9"]);
+			  cycle(["L6", "BO2", "R4", "T8"]);
+			  cycle(["L9", "BO3", "R1", "T7"]);
+
+			  cycle(["F1", "F7", "F9", "F3"]);
+			  cycle(["F2", "F4", "F8", "F6"]);
+
+			  render();
+			}
+
+			function moveX() {
+
+			  cycle(["L5", "BO5", "R5", "T5"]);
+			  cycle(["L2", "BO4", "R8", "T6"]);
+			  cycle(["L8", "BO6", "R2", "T4"]);
+
+			  render();
+			}
+
+			function moveC() {
+
+			  cycle(["T1", "L7", "BO9", "R3"]);
+			  cycle(["T2", "L4", "BO8", "R6"]);
+			  cycle(["T3", "L1", "BO7", "R9"]);
+
+			  cycle(["B1", "B3", "B9", "B7"]);
+			  cycle(["B2", "B6", "B8", "B4"]);
+
+			  render();
+			}
+
+			function scramble(moves = 100) {
+
+			  startTimer();
+
+			  const btn = document.getElementById("pauseBtn");
+
+			  btn.disabled = false;
+			  btn.classList.add("enabled");
+
+			  const allMoves = [
+				moveCubeLeft,
+				moveCubeRight,
+				moveCubeUp,
+				moveCubeDown,
+				moveQ,
+				moveW,
+				moveE,
+				moveA,
+				moveS,
+				moveD,
+				moveZ,
+				moveX,
+				moveC
+			  ];
+
+			  for (let i = 0; i < moves; i++) {
+
+				const randomMove =
+				  allMoves[Math.floor(Math.random() * allMoves.length)];
+
+				randomMove();
+			  }
+
+			  isScrambled = true;
+
+			  moveCount = 0;
+
+			  document.getElementById("counter").innerText = "Moves: 0";
+			  document.getElementById("counter").classList.add("active");
+			}
+
+			function updateSettingsBoard() {
+
+			  const stats = getStats();
+
+			  let bestMovesUser = null;
+			  let bestTimeUser = null;
+
+			  let bestMoves = Infinity;
+			  let bestTime = Infinity;
+
+			  for (let user in stats) {
+
+				const u = stats[user];
+
+				if (u.bestMoves < bestMoves) {
+				  bestMoves = u.bestMoves;
+				  bestMovesUser = user;
+				}
+
+				if (u.bestTime < bestTime) {
+				  bestTime = u.bestTime;
+				  bestTimeUser = user;
+				}
+			  }
+
+			  // MOVES
+			  document.getElementById("bestRecordMoves2").innerText = bestMoves;
+			  document.getElementById("bestRecordName2").innerText = bestMovesUser || "---";
+
+			  // TIME
+			  document.getElementById("bestRecordTime").innerText =
+				stats[bestTimeUser]?.bestTimeStr || "--:--:--";
+
+			  document.getElementById("bestRecordName1").innerText =
+				bestTimeUser || "---";
+			}
+
+			function timeToSeconds(str) {
+
+			  const [h, m, s] = str.split(":").map(Number);
+
+			  return h * 3600 + m * 60 + s;
+			}
+
+			function getStats() {
+			  return JSON.parse(localStorage.getItem("stats") || "{}");
+			}
+
+			function saveStats(stats) {
+			  localStorage.setItem("stats", JSON.stringify(stats));
+			}
+
+			function isSolved() {
+
+			  const faces = {
+				F: "red",
+				B: "orange",
+				L: "green",
+				R: "blue",
+				T: "white",
+				BO: "yellow"
+			  };
+
+			  for (let id in cubeState) {
+
+				for (let prefix in faces) {
+
+				  if (id.startsWith(prefix)) {
+
+					if (cubeState[id] !== faces[prefix]) {
+					  return false;
+					}
+				  }
+				}
+			  }
+
+			  return true;
+			}
+
+			function updateStats() {
+
+			  const user = localStorage.getItem("currentUser");
+
+			  if (!user) return;
+
+			  const stats =
+				JSON.parse(localStorage.getItem("stats") || "{}");
+
+			  if (!stats[user]) {
+
+				stats[user] = {
+				  bestMoves: Infinity,
+				  bestTime: Infinity,
+				  bestTimeStr: "--:--:--"
+				};
+			  }
+
+			  const currentTimeStr =
+				document.getElementById("timer").innerText;
+
+			  const currentMoves = moveCount;
+
+			  const currentSeconds =
+				timeToSeconds(currentTimeStr);
+
+			  const old = stats[user];
+
+			  if (currentMoves < old.bestMoves) {
+				old.bestMoves = currentMoves;
+			  }
+
+			  if (currentSeconds < old.bestTime) {
+				old.bestTime = currentSeconds;
+				old.bestTimeStr = currentTimeStr;
+			  }
+
+			  stats[user] = old;
+
+			  localStorage.setItem("stats", JSON.stringify(stats));
+			}
+
+			function startTimer() {
+
+			  clearInterval(timerInterval);
+
+			  startTime = Date.now();
+			  pausedTime = 0;
+			  pauseStart = null;
+
+			  timerInterval = setInterval(() => {
+
+				const now = Date.now();
+
+				const elapsed = now - startTime - pausedTime;
+
+				const totalSeconds = Math.floor(elapsed / 1000);
+
+				const hours =
+				  String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
+
+				const minutes =
+				  String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+
+				const seconds =
+				  String(totalSeconds % 60).padStart(2, "0");
+
+				document.getElementById("timer").innerText =
+				  `${hours}:${minutes}:${seconds}`;
+
+			  }, 200);
+			}
+
+			function togglePause() {
+
+			  if (!isScrambled) return;
+
+			  isPaused = !isPaused;
+
+			  const btn = document.getElementById("pauseBtn");
+			  const viewControl = document.getElementById("viewControl");
+
+			  if (isPaused) {
+
+				pauseStart = Date.now();
+
+				clearInterval(timerInterval);
+				timerInterval = null;
+
+				btn.innerText = "Resume";
+				btn.classList.add("paused");
+
+				viewControl.classList.add("disabled");
+
+			  } else {
+
+				pausedTime += Date.now() - pauseStart;
+				pauseStart = null;
+
+				btn.innerText = "Pause";
+				btn.classList.remove("paused");
+
+				viewControl.classList.remove("disabled");
+
+				timerInterval = setInterval(() => {
+
+				  const now = Date.now();
+
+				  const elapsed = now - startTime - pausedTime;
+
+				  const totalSeconds = Math.floor(elapsed / 1000);
+
+				  const hours =
+					String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
+
+				  const minutes =
+					String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+
+				  const seconds =
+					String(totalSeconds % 60).padStart(2, "0");
+
+				  document.getElementById("timer").innerText =
+					`${hours}:${minutes}:${seconds}`;
+
+				}, 200);
+			  }
+			}
+
+			function updateCapsIndicator(e) {
+
+			  const capsOn =
+				e.getModifierState && e.getModifierState("CapsLock");
+
+			  const indicator =
+				document.getElementById("caps-indicator");
+
+			  indicator.innerText = capsOn ? "CapsLock ON" : "";
+
+			  return capsOn;
+			}
+
+			function setActiveZone(view) {
+
+			  zones.forEach(z => {
+
+				z.classList.remove("active");
+
+				if (z.dataset.view === view) {
+				  z.classList.add("active");
+				}
+			  });
+			}
+
+			/*Keyboard*/
+			document.addEventListener("keydown", (e) => {
+
+			  updateCapsIndicator(e);
+
+			  const popup = document.getElementById("authPopup");
+
+			  const popupOpen =
+				window.getComputedStyle(popup).display !== "none";
+
+			  const isTyping = e.target.tagName === "INPUT";
+
+			  if (popupOpen) {
+
+				if (isTyping) return;
+
+				const allowedKeys = [
+				  "ArrowLeft",
+				  "ArrowRight",
+				  "ArrowUp",
+				  "ArrowDown"
+				];
+
+				if (!allowedKeys.includes(e.key)) {
+				  return;
+				}
+			  }
+
+			  if (e.key === " " || e.key === "spacebar") {
+
+				e.preventDefault();
+
+				if (!isScrambled || isSolvedLock) return;
+
+				togglePause();
+
+				return;
+			  }
+
+			  if (isPaused || isSolvedLock) return;
+
+			  function doMove(moveFn, countMove = true) {
+
+				if (isPaused || isSolvedLock) return;
+
+				const capsOn =
+				  document
+					.getElementById("caps-indicator")
+					?.innerText === "CapsLock ON";
+
+				const invertible = reverseMoves[moveFn.name];
+
+				if (capsOn && invertible) {
+				  invertible();
+				} else {
+				  moveFn();
+				}
+
+				if (countMove) {
+				  addMove();
+				}
+			  }
+
+			  switch (e.key.toLowerCase()) {
+
+				case "arrowleft":
+				  doMove(moveCubeLeft, false);
+				  break;
+
+				case "arrowright":
+				  doMove(moveCubeRight, false);
+				  break;
+
+				case "arrowup":
+				  doMove(moveCubeUp, false);
+				  break;
+
+				case "arrowdown":
+				  doMove(moveCubeDown, false);
+				  break;
+
+				case "q":
+				  doMove(moveQ);
+				  break;
+
+				case "w":
+				  doMove(moveW);
+				  break;
+
+				case "e":
+				  doMove(moveE);
+				  break;
+
+				case "a":
+				  doMove(moveA);
+				  break;
+
+				case "s":
+				  doMove(moveS);
+				  break;
+
+				case "d":
+				  doMove(moveD);
+				  break;
+
+				case "z":
+				  doMove(moveZ);
+				  break;
+
+				case "x":
+				  doMove(moveX);
+				  break;
+
+				case "c":
+				  doMove(moveC);
+				  break;
+			  }
+			});
+
+			document.addEventListener("mousemove", updateCapsIndicator);
+
+			setView("top-left");
+			setActiveZone("top-left");
+
+			/*Start*/
+			init();
+		  /*, kolla hihgscore/loggin? och rotation,*/
+		</script>
+	</body>
+</html>
+
